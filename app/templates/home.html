@@ -19,7 +19,8 @@
         <a href="{{ url_for('main.twins') }}" class="btn btn-primary">All Digital Twins</a>
         {% elif user %}
         <a href="{{ url_for('main.dashboard') }}" class="btn btn-primary">My Digital Twin</a>
-        <a href="{{ url_for('main.home_test') }}" class="btn btn-secondary">Take a test</a>
+        <a href="{{ url_for('main.my_future') }}" class="btn btn-secondary">Future risk</a>
+        <a href="{{ url_for('main.home_test') }}" class="btn btn-secondary">Current-state test</a>
         {% else %}
         <a href="{{ url_for('auth.register') }}" class="btn btn-primary">Create an account</a>
         <a href="{{ url_for('auth.login') }}" class="btn btn-secondary">Log in</a>
@@ -43,6 +44,20 @@
       <div class="rounded-xl border border-dashed border-slate-300 p-6 text-sm text-slate-500">No evaluation results yet. Run <code>python -m src.train</code> and <code>python -m src.evaluate</code>.</div>
       {% endif %}
     </div>
+  </div>
+</section>
+
+<h3 class="mb-3 mt-8 text-sm font-semibold uppercase tracking-wider text-slate-500">Two results for each person</h3>
+<section class="grid gap-4 md:grid-cols-2">
+  <div class="card p-5">
+    <p class="text-xs font-semibold uppercase tracking-wider text-brand-700">1. Future risk, from the profile</p>
+    <p class="mt-2 text-sm leading-relaxed text-slate-600">After registration, the profile (age, BMI, lifestyle, family and health history, clinic numbers if known, and seven
+      early warning signs) gives the chance of developing Alzheimer's or a related memory-loss condition such as dementia later on.</p>
+  </div>
+  <div class="card p-5">
+    <p class="text-xs font-semibold uppercase tracking-wider text-brand-700">2. Current state, from the tests</p>
+    <p class="mt-2 text-sm leading-relaxed text-slate-600">The current-state check (Level 1: memory and behaviour, daily life and a quick brain check) and the clinical report
+      (Level 2: a doctor's scores and lab values) give the chance that the condition is already present now. It can be repeated to follow changes.</p>
   </div>
 </section>
 

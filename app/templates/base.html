@@ -35,7 +35,8 @@
                 ('performance', url_for('main.performance'), 'Model performance', I.chart)] %}
 {% elif user %}
   {% set nav = [('profiles', url_for('main.profiles'), 'My profiles', I.group)]
-       + ([('dashboard', url_for('main.dashboard'), 'Digital Twin', I.dash), ('test', url_for('main.home_test'), 'Take a test', I.test),
+       + ([('dashboard', url_for('main.dashboard'), 'Digital Twin', I.dash), ('future', url_for('main.my_future'), 'Future risk', I.chart),
+           ('test', url_for('main.home_test'), 'Current-state test', I.test),
            ('profile', url_for('main.profile'), 'Edit profile', I.user)] if selected_profile else [])
        + [('performance', url_for('main.performance'), 'Model performance', I.chart), ('home', url_for('main.home'), 'About this project', I.home)] %}
 {% else %}

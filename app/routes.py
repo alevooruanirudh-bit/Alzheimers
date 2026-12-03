@@ -5,8 +5,11 @@ Flow for a person (one account can hold several profiles, e.g. yourself, your mo
   1. Register / log in            (app/auth.py)
   2. Profiles: add one per person; set up once, edit when something changes (e.g. weight).
      One profile is selected at a time and the tests below act on it.
-  3. Level 1  Home check: lifestyle, health history, symptoms, daily life, brain check (repeat regularly)
+     -> FUTURE RISK: the profile alone (background factors + early warning signs) gives the chance of
+        developing Alzheimer's / dementia later (src.future_risk, background-factor model).
+  3. Level 1  Current-state check (home): symptoms, daily life, brain check (repeat regularly)
   4. Level 2  Clinical report: blood pressure, blood tests, doctor's memory/daily-life scores (verifies Level 1)
+     -> CURRENT STATE: chance the condition is present now (hybrid model, unchanged)
      + Scan reports (MRI/CT/PET) kept in the record
   5. Dashboard: latest risk, trend over time, compare any two tests, full history, what-if
 
@@ -26,6 +29,7 @@ from app.auth import can_view, current_user, login_required, owns, researcher_re
 from src import body, config, trends
 from src import profile as P
 from src import questionnaire as Q
+from src.future_risk import future_risk
 from src.predictor import get_predictor
 from src.schema import (CHILD_MESSAGE, ETHNICITY_BY_KEY, ETHNICITY_GROUPS, ETHNICITY_OPTIONS, FIELD_BY_NAME,
                         FIELDS, SECTIONS, display_value, ethnicity_display, validate)
@@ -81,6 +85,20 @@ def _visible_prediction(s, prediction_id: int) -> Prediction:
     return pred
 
 
+def _future(p: Patient) -> dict | None:
+    """Future risk from the profile. Profiles saved before the warning-sign questions existed
+    take those answers from the latest test that has them."""
+    if not p.profile:
+        return None
+    prof = dict(p.profile)
+    if any(prof.get(f) is None for f in P.SIGN_FIELDS):
+        for obs in sorted(p.observations, key=lambda o: o.recorded_at, reverse=True):
+            for f in P.SIGN_FIELDS:
+                if prof.get(f) is None and obs.inputs.get(f) is not None:
+                    prof[f] = int(obs.inputs[f])
+    return future_risk(prof)
+
+
 def _form_context(**extra) -> dict:
     """Shared template data for forms that ask profile-type questions."""
     return dict(fields=FIELDS, eth_options=ETHNICITY_OPTIONS, eth_groups=ETHNICITY_GROUPS, eth_by_key=ETHNICITY_BY_KEY,
@@ -125,7 +143,8 @@ def profiles():
             latest = p.latest_prediction
             cards.append({"p": p, "relation": RELATION_LABELS.get(p.relation or "", "Profile"),
                           "age": int(P.age_on(p.profile)) if p.profile else None, "latest": latest,
-                          "tests": len(p.predictions), "verdict": trends.summary(p)["since_previous"]})
+                          "tests": len(p.predictions), "verdict": trends.summary(p)["since_previous"],
+                          "future": _future(p)})
         return render_template("profiles.html", active="profiles", cards=cards, active_id=u.patient_id)
 
 
@@ -169,13 +188,14 @@ def _profile_form(new: bool):
                     s.add(BodyMeasurement(patient=patient, height_cm=prof["height_cm"], weight_kg=prof["weight_kg"],
                                           bmi=prof["bmi"], entered_as=f"{prof['height_text']}, {prof['weight_text']}"))
                 s.commit()
-                flash(f"Profile of {patient.name} saved. It will be used for every test from now on.", "info")
-                return redirect(url_for("main.patient_view", patient_id=patient.id))
+                flash(f"Profile of {patient.name} saved. Here is the future-risk prediction from it.", "info")
+                return redirect(url_for("main.future_view", patient_id=patient.id))
             values = request.form
             flash("Please correct the highlighted answers.", "error")
         return render_template("profile.html", active="profiles" if new else "profile", values=values, errors=errors,
                                is_new=patient is None or not patient.profile, adding=new, patient=patient,
-                               relations=RELATIONS, **_form_context(history_fields=P.HISTORY_FIELDS))
+                               relations=RELATIONS, **_form_context(history_fields=P.HISTORY_FIELDS,
+                                                                    sign_fields=P.SIGN_FIELDS))
 
 
 @bp.route("/me/profiles/<int:patient_id>/select", methods=["POST"])
@@ -238,10 +258,15 @@ def home_test():
             if not errors:
                 clean["_body"] = P.model_inputs(prof, now)["_body"]
                 pred = record_visit(s, patient, clean, get_predictor(), recorded_at=now, kind="home")
+                signs = {f: int(clean[f]) for f in P.SIGN_FIELDS if clean.get(f) is not None}
+                if any(prof.get(f) != v for f, v in signs.items()):   # newest answers feed the future risk
+                    P.apply_to_patient(patient, {**prof, **signs})
                 s.commit()
                 return redirect(url_for("main.result", prediction_id=pred.id))
             values = {**request.form}
             flash("Please correct the highlighted answers.", "error")
+        else:   # start from the warning signs given in the profile
+            values = {f: str(prof[f]) for f in P.SIGN_FIELDS if prof.get(f) is not None}
         return render_template(
             "home_test.html", active="test", values=values, errors=errors, patient=patient, prof=prof,
             age_now=P.age_on(prof), start_step=_home_error_step(errors) if errors else 1, last_home=last_home,
@@ -420,7 +445,37 @@ def patient_view(patient_id: int):
                                latest=latest, summary=summary, compare=compare, recs=recs, timeline=timeline,
                                chart=chart, bmi_chart=bmi_chart, levels=levels, retest_days=RETEST_DAYS,
                                is_owner=p.owner_id == current_user().id, owner=owner,
-                               relation=RELATION_LABELS.get(p.relation or ""), **ctx)
+                               relation=RELATION_LABELS.get(p.relation or ""), future=_future(p), **ctx)
+
+
+@bp.route("/patients/<int:patient_id>/future")
+@login_required
+def future_view(patient_id: int):
+    """Future risk: the prediction made from the profile alone (registration data)."""
+    if not can_view(patient_id):
+        abort(403)
+    with SessionLocal() as s:
+        p = s.get(Patient, patient_id) or abort(404)
+        if p.owner_id == current_user().id and current_user().patient_id != p.id:
+            _select_profile(s, p.id)
+            s.commit()
+        fut = _future(p)
+        if fut is None:
+            flash("This Digital Twin has no profile, so a future risk cannot be estimated.", "info")
+            return redirect(url_for("main.patient_view", patient_id=p.id))
+        return render_template("future.html", active="future", patient=p, fut=fut, age_now=int(P.age_on(p.profile)),
+                               latest=p.latest_prediction, is_owner=p.owner_id == current_user().id,
+                               signs=[(FIELD_BY_NAME[f]["label"], fut["signs"][f]) for f in P.SIGN_FIELDS])
+
+
+@bp.route("/me/future")
+@login_required
+def my_future():
+    with SessionLocal() as s:
+        patient = _own_patient(s)
+    if patient is None:
+        return redirect(url_for("main.dashboard"))
+    return redirect(url_for("main.future_view", patient_id=patient.id))
 
 
 @bp.route("/twins")
@@ -454,7 +509,8 @@ def result(prediction_id: int):
         pred = _visible_prediction(s, prediction_id)
         res = get_predictor().predict(pred.observation.inputs)
         return render_template("result.html", active="dashboard", pred=pred, res=res, patient=pred.patient,
-                               assessment=_assessment_info(pred.observation.inputs), brain_domains=Q.BRAIN_DOMAINS)
+                               assessment=_assessment_info(pred.observation.inputs), brain_domains=Q.BRAIN_DOMAINS,
+                               future=_future(pred.patient))
 
 
 @bp.route("/explain/<int:prediction_id>")

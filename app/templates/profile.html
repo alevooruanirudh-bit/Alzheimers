@@ -1,13 +1,14 @@
 {% extends "base.html" %}
 {% block title %}My profile{% endblock %}
 {% block heading %}{{ 'Add a profile' if adding else ('Set up the profile' if is_new else 'Edit profile of ' ~ patient.name) }}{% endblock %}
-{% block subheading %}Asked once and used for every test. Update it whenever something changes, for example weight.{% endblock %}
+{% block subheading %}Asked once. Saving it gives the <strong>future risk</strong> prediction; the tests then check the current state. Update it whenever something changes, for example weight.{% endblock %}
 
 {% macro yes_no(f) -%}
 {% set v = values.get(f.name, '')|string %}
 <div class="rounded-lg border border-slate-200 p-4 {{ 'border-red-300 bg-red-50/40' if errors[f.name] }}"
-     data-voice="yesno" data-name="{{ f.name }}" data-optional="{{ '1' if f.optional else '0' }}" data-say="{{ f.question }} Please say yes or no.">
+     data-voice="yesno" data-name="{{ f.name }}" data-optional="{{ '1' if f.optional and f.section != 'symptoms' else '0' }}" data-say="{{ f.question }} Please say yes or no.">
   <p class="text-sm font-medium text-slate-800">{{ f.question }}</p>
+  {% if f.help and f.section == 'symptoms' %}<p class="mt-1 text-xs text-slate-500">{{ f.help }}</p>{% endif %}
   <div class="mt-3 flex gap-2">
     {% for val, lab in [(1, 'Yes'), (0, 'No')] %}
     <label class="choice"><input type="radio" name="{{ f.name }}" value="{{ val }}" {{ 'checked' if v == val|string }}><span>{{ lab }}</span></label>
@@ -132,6 +133,12 @@
     <div class="mt-4 grid gap-3 md:grid-cols-2">{% for name in history_fields %}{{ yes_no(F[name]) }}{% endfor %}</div>
   </section>
 
+  <section class="card p-6" data-say="Now some questions about early warning signs. Please answer yes or no.">
+    <p class="card-title">Early warning signs</p>
+    <p class="mt-1 text-sm text-slate-500">Think about the last few months. Answer "Yes" if it happens often or is a new change. These answers, with the rest of the profile, give the future-risk prediction. The current-state check asks them again.</p>
+    <div class="mt-4 grid gap-3 md:grid-cols-2">{% for name in sign_fields %}{{ yes_no(F[name]) }}{% endfor %}</div>
+  </section>
+
   <section class="card p-6" data-say="Now some questions about lifestyle.">
     <p class="card-title">Lifestyle</p>
     <p class="mt-1 text-sm text-slate-500">Update these here if their habits change.</p>
@@ -156,7 +163,7 @@
 
   <div class="flex flex-wrap items-center justify-between gap-3">
     <p class="text-xs text-slate-500">Research-based risk screening only. Not a medical diagnosis.</p>
-    <button type="submit" class="btn btn-primary px-6" data-final-submit>{{ 'Save profile and continue' if is_new else 'Save changes' }}</button>
+    <button type="submit" class="btn btn-primary px-6" data-final-submit>{{ 'Save profile and see future risk' if is_new else 'Save and update future risk' }}</button>
   </div>
 </form>
 {% endblock %}

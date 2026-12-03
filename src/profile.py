@@ -3,7 +3,8 @@ Personal profile: details asked ONCE and edited when they change.
 
   name, date of birth (or approximate age), gender, ethnicity, education,
   height and weight (any common unit) -> BMI, family and medical history,
-  lifestyle, and clinic numbers (blood pressure, cholesterol) when available.
+  lifestyle, clinic numbers (blood pressure, cholesterol) when available, and seven
+  yes/no early warning signs. The profile alone gives the FUTURE risk (src.future_risk).
 
 Tests (home checks, clinical reports) take these from the profile at the time
 of the test, so age is always current and a weight change after "Edit profile"
@@ -17,6 +18,9 @@ from src.schema import CHILD_MESSAGE, ETHNICITY_BY_KEY, FIELD_BY_NAME
 
 HISTORY_FIELDS = ["FamilyHistoryAlzheimers", "CardiovascularDisease", "Diabetes", "Depression", "HeadInjury",
                   "Hypertension"]
+# early warning signs: asked in the profile for the future-risk estimate; the home check asks them again
+SIGN_FIELDS = ["MemoryComplaints", "Forgetfulness", "Confusion", "Disorientation", "DifficultyCompletingTasks",
+               "PersonalityChanges", "BehavioralProblems"]
 SELECT_FIELDS = ["Gender", "EducationLevel"]
 LIFESTYLE_FIELDS = ["Smoking", "AlcoholConsumption", "PhysicalActivity", "DietQuality", "SleepQuality"]
 CLINIC_FIELDS = ["SystolicBP", "DiastolicBP", "CholesterolTotal", "CholesterolLDL", "CholesterolHDL",
@@ -71,6 +75,11 @@ def validate_profile(form: dict, today: date | None = None) -> tuple[dict, dict]
             p[name] = v
         except (TypeError, ValueError, AssertionError):
             errors[name] = "Please choose an answer."
+    for name in SIGN_FIELDS:
+        if str(form.get(name, "")) in ("0", "1"):
+            p[name] = int(form[name])
+        else:
+            errors[name] = "Please answer yes or no."
     key = form.get("EthnicityDetail", "")
     if key in ETHNICITY_BY_KEY:
         p["EthnicityDetail"], p["Ethnicity"] = key, ETHNICITY_BY_KEY[key][1]
@@ -139,7 +148,7 @@ def model_inputs(profile: dict, when: datetime | None = None) -> dict:
 def form_values(profile: dict) -> dict:
     """Pre-fill the edit-profile form from a saved profile."""
     v = {k: profile.get(k) for k in ["name", "EthnicityDetail", "height_unit", "weight_unit"] + SELECT_FIELDS + HISTORY_FIELDS
-         + LIFESTYLE_FIELDS + CLINIC_FIELDS}
+         + LIFESTYLE_FIELDS + CLINIC_FIELDS + SIGN_FIELDS}
     if profile.get("birth_date_approx"):
         v.update(age_mode="age", age_years=int(age_on(profile)))
     else:
@@ -189,4 +198,5 @@ def profile_from_inputs(name: str, inputs: dict, today: date | None = None) -> d
     from src.schema import DEFAULT_KEY_FOR_CODE
     p["EthnicityDetail"] = inputs.get("EthnicityDetail") or DEFAULT_KEY_FOR_CODE[p["Ethnicity"]]
     p.update(stored_from_inputs(inputs))
+    p.update({k: int(inputs[k]) for k in SIGN_FIELDS if inputs.get(k) is not None})
     return p

@@ -3,7 +3,7 @@
 {% block title %}{{ p.name }}{% endblock %}
 {% block heading %}{{ p.name }}{% if relation %} <span class="font-normal text-slate-500">({{ relation }})</span>{% endif %}{% endblock %}
 {% block subheading %}{{ summary.count }} test{{ 's' if summary.count != 1 }} recorded{% if owner %} &middot; account {{ owner.username }}{% endif %}{% endblock %}
-{% block header_actions %}{% if is_owner %}<a href="{{ url_for('main.home_test') }}" class="btn btn-primary">Take a home check<span class="hidden sm:inline">&nbsp;for {{ p.name.split()[0] }}</span></a>{% endif %}{% endblock %}
+{% block header_actions %}{% if is_owner %}<a href="{{ url_for('main.home_test') }}" class="btn btn-primary">Check current state<span class="hidden sm:inline">&nbsp;for {{ p.name.split()[0] }}</span></a>{% endif %}{% endblock %}
 
 {% macro verdict_badge(v) -%}
 {% set cls = {'Improving': 'risk-Low', 'Possibly improving': 'risk-Low', 'Stable': 'bg-sky-100 text-sky-800',
@@ -25,9 +25,30 @@
 {% endif %}
 
 <div class="grid gap-6 lg:grid-cols-3">
-  <!-- Latest risk -->
+  <!-- Future risk (from the profile) -->
   <section class="card p-6">
-    <p class="card-title">Latest risk</p>
+    <p class="card-title">Future risk</p>
+    <p class="mt-1 text-xs text-slate-500">Chance of developing Alzheimer's or dementia later, from the profile.</p>
+    {% if future %}
+    <div class="mt-4 flex items-end gap-3">
+      <p class="text-5xl font-bold text-risk-{{ future.risk_level }}">{{ future.probability|pct }}</p>
+      <div class="pb-2">{{ risk_badge(future.risk_level) }}</div>
+    </div>
+    <div class="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full dot-{{ future.risk_level }}" style="width: {{ (future.probability*100)|round(1) }}%"></div></div>
+    <dl class="mt-5 space-y-2 text-sm">
+      <div class="flex justify-between gap-3"><dt class="text-slate-500">Early warning signs</dt><dd>{{ future.sign_count }} of 7</dd></div>
+      {% if future.top_increasing %}<div class="flex justify-between gap-3"><dt class="text-slate-500">Main factor up</dt><dd class="text-right text-xs">{{ future.top_increasing[0].text }}</dd></div>{% endif %}
+    </dl>
+    <a href="{{ url_for('main.future_view', patient_id=p.id) }}" class="btn btn-secondary mt-5 w-full">Open future-risk details</a>
+    {% else %}
+    <p class="mt-3 text-sm text-slate-600">Needs a profile.</p>
+    {% endif %}
+  </section>
+
+  <!-- Current state (latest test) -->
+  <section class="card p-6">
+    <p class="card-title">Current state</p>
+    <p class="mt-1 text-xs text-slate-500">Chance it is present now, from the latest test.</p>
     {% if latest %}
     <div class="mt-4 flex items-end gap-3">
       <p class="text-5xl font-bold text-risk-{{ latest.risk_level }}">{{ latest.probability|pct }}</p>
@@ -41,8 +62,8 @@
     </dl>
     <a href="{{ url_for('main.result', prediction_id=latest.id) }}" class="btn btn-secondary mt-5 w-full">Open result and explanation</a>
     {% else %}
-    <p class="mt-3 text-sm text-slate-600">No tests yet.</p>
-    {% if is_owner %}<a href="{{ url_for('main.home_test') }}" class="btn btn-primary mt-4 w-full">Take the first home check</a>{% endif %}
+    <p class="mt-3 text-sm text-slate-600">Not checked yet.</p>
+    {% if is_owner %}<a href="{{ url_for('main.home_test') }}" class="btn btn-primary mt-4 w-full">Take the current-state check</a>{% endif %}
     {% endif %}
   </section>
 
@@ -52,7 +73,7 @@
     <ol class="mt-4 space-y-4 text-sm">
       <li class="rounded-lg border border-slate-200 p-3">
         <div class="flex items-center justify-between gap-2">
-          <p class="font-semibold text-ink-900">Level 1: Home check</p>
+          <p class="font-semibold text-ink-900">Level 1: Current-state check</p>
           {% if levels.home and not levels.due %}<span class="badge risk-Low">Up to date</span>{% elif levels.home %}<span class="badge risk-Medium">Due again</span>{% else %}<span class="badge bg-slate-100 text-slate-600">Not done</span>{% endif %}
         </div>
         <p class="mt-1 text-xs text-slate-500">{{ levels.home }} done{% if levels.last_home %}, last on {{ levels.last_home.strftime('%d %b %Y') }}{% endif %}. Suggested every {{ retest_days }} days to follow changes.</p>
@@ -63,8 +84,8 @@
           <p class="font-semibold text-ink-900">Level 2: Clinical report</p>
           <span class="badge bg-slate-100 text-slate-600">{{ levels.clinical }} added</span>
         </div>
-        <p class="mt-1 text-xs text-slate-500">Blood pressure, blood tests and a doctor's memory scores verify the home check.</p>
-        {% if is_owner %}{% if levels.home %}<a href="{{ url_for('main.clinical_test') }}" class="mt-2 inline-block font-medium text-brand-600 hover:underline">Add a clinical report</a>{% else %}<p class="mt-2 text-xs text-slate-400">Available after the first home check.</p>{% endif %}{% endif %}
+        <p class="mt-1 text-xs text-slate-500">Blood pressure, blood tests and a doctor's memory scores verify the current state.</p>
+        {% if is_owner %}{% if levels.home %}<a href="{{ url_for('main.clinical_test') }}" class="mt-2 inline-block font-medium text-brand-600 hover:underline">Add a clinical report</a>{% else %}<p class="mt-2 text-xs text-slate-400">Available after the first current-state check.</p>{% endif %}{% endif %}
       </li>
       <li class="rounded-lg border border-slate-200 p-3">
         <div class="flex items-center justify-between gap-2">
@@ -91,7 +112,7 @@
   </section>
 
   <!-- Trend status -->
-  <section class="card p-6 lg:col-span-3">
+  <section class="card p-6 lg:col-span-2">
     <p class="card-title">How things are changing</p>
     {% if summary.since_previous %}
     <div class="mt-4 grid gap-4 md:grid-cols-2">
@@ -149,7 +170,7 @@
   <!-- Charts -->
   <section class="card p-6 lg:col-span-2">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <p class="card-title">Risk over time</p>
+      <p class="card-title">Current-state risk over time</p>
       <div class="flex flex-wrap gap-3 text-xs text-slate-500">
         <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-teal-600"></span>Home check</span>
         <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 bg-indigo-600"></span>Clinical report</span>

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Clinical report{% endblock %}
 {% block heading %}Clinical report (Level 2){% endblock %}
-{% block subheading %}Verify the home check with numbers from a clinic, doctor or lab report{% endblock %}
+{% block subheading %}Verify the current-state result with numbers from a clinic, doctor or lab report{% endblock %}
 
 {% macro number_field(f) -%}
 {% set v = values.get(f.name, '') %}

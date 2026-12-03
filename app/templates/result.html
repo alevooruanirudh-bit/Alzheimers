@@ -1,20 +1,20 @@
 {% extends "base.html" %}
 {% from "_macros.html" import risk_badge, factor_list %}
-{% block title %}Prediction result{% endblock %}
-{% block heading %}Prediction result{% endblock %}
+{% block title %}Current-state result{% endblock %}
+{% block heading %}Current-state result{% endblock %}
 {% block subheading %}{{ patient.name }} &middot; {{ pred.observation.recorded_at.strftime('%d %b %Y, %H:%M') }} &middot; model {{ pred.model_version }}{% endblock %}
 {% block content %}
 <div class="grid gap-6 lg:grid-cols-5">
   <section class="card p-6 lg:col-span-2">
     <div class="flex items-center justify-between">
-      <p class="card-title">Estimated risk</p>
+      <p class="card-title">Chance it is present now</p>
       {{ risk_badge(pred.risk_level, True) }}
     </div>
     <div class="relative mx-auto mt-4 max-w-xs">
       <canvas id="gauge" height="170"></canvas>
       <div class="pointer-events-none absolute inset-x-0 bottom-2 text-center">
         <p class="text-4xl font-bold text-risk-{{ pred.risk_level }}">{{ pred.probability|pct }}</p>
-        <p class="text-xs text-slate-500">calibrated probability of Alzheimer's</p>
+        <p class="text-xs text-slate-500">current state: Alzheimer's or dementia</p>
       </div>
     </div>
     <div class="mt-4 flex justify-between text-[11px] text-slate-500">
@@ -30,8 +30,11 @@
   <section class="card p-6 lg:col-span-3">
     <p class="card-title">Summary</p>
     <p class="mt-3 text-sm leading-relaxed text-slate-700">
-      The hybrid model estimates a <strong>{{ pred.probability|pct }}</strong> probability that this profile matches patients diagnosed with
-      Alzheimer's disease in the research dataset, which places it in the <strong class="text-risk-{{ pred.risk_level }}">{{ pred.risk_level|lower }} risk</strong> band.
+      Based on the {{ 'clinical report' if pred.observation.kind_label == 'clinical' else 'current-state check' }}, the hybrid model estimates a
+      <strong>{{ pred.probability|pct }}</strong> chance that Alzheimer's disease or a related memory-loss condition such as dementia is
+      <strong>present now</strong> (the answers match people diagnosed with Alzheimer's in the research data). This is
+      <strong class="text-risk-{{ pred.risk_level }}">{{ pred.risk_level|lower }} risk</strong>.
+      {% if future %}The future-risk prediction from the profile is {{ future.probability|pct }} ({{ future.risk_level|lower }}).{% endif %}
       {% if res.top_increasing %}The strongest factor raising the estimate was: {{ res.top_increasing[0].text|lower }}.{% endif %}
       {% if res.top_decreasing %}The strongest factor lowering it was: {{ res.top_decreasing[0].text|lower }}.{% endif %}
     </p>
@@ -43,6 +46,7 @@
       <button type="button" id="readAloud" class="btn btn-primary">Read the result aloud</button>
       <a href="{{ url_for('main.explain', prediction_id=pred.id) }}" class="btn btn-secondary">View full explanation</a>
       <a href="{{ url_for('main.patient_view', patient_id=patient.id) }}" class="btn btn-secondary">Open Digital Twin and trends</a>
+      {% if future %}<a href="{{ url_for('main.future_view', patient_id=patient.id) }}" class="btn btn-secondary">See future risk</a>{% endif %}
       {% if user and user.patient_id == patient.id and pred.observation.kind_label == 'home' %}
       <a href="{{ url_for('main.clinical_test') }}" class="btn btn-secondary">Verify with a clinical report (Level 2)</a>
       {% endif %}
@@ -107,7 +111,7 @@
 </div>
 {% endblock %}
 {% block scripts %}
-{% set spoken %}The estimated risk is {{ (pred.probability*100)|round|int }} percent. This is {{ pred.risk_level|lower }} risk.
+{% set spoken %}The estimated chance that the condition is present now is {{ (pred.probability*100)|round|int }} percent. This is {{ pred.risk_level|lower }} risk.
 {% if res.top_increasing %}The main thing raising the risk: {{ res.top_increasing[0].text }}.{% endif %}
 {% if res.top_decreasing %}The main thing lowering the risk: {{ res.top_decreasing[0].text }}.{% endif %}
 {% if pred.observation.inputs.Age < 60 %}Because the person is under sixty, this result is less certain.{% endif %}

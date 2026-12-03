@@ -22,21 +22,25 @@
       {% if p.id == active_id %}<span class="badge bg-brand-50 text-brand-700">Selected</span>{% endif %}
     </div>
     <div class="mt-4 space-y-2 text-sm">
+      {% if c.future %}
+      <div class="flex items-center justify-between gap-2"><span class="text-slate-500">Future risk (profile)</span>
+        <span class="flex items-center gap-2"><span class="font-semibold text-ink-900">{{ c.future.probability|pct }}</span>{{ risk_badge(c.future.risk_level) }}</span></div>
+      {% endif %}
       {% if c.latest %}
-      <div class="flex items-center justify-between gap-2"><span class="text-slate-500">Latest risk</span>
+      <div class="flex items-center justify-between gap-2"><span class="text-slate-500">Current state (latest test)</span>
         <span class="flex items-center gap-2"><span class="font-semibold text-ink-900">{{ c.latest.probability|pct }}</span>{{ risk_badge(c.latest.risk_level) }}</span></div>
       <div class="flex justify-between gap-2"><span class="text-slate-500">Last test</span><span>{{ c.latest.observation.recorded_at.strftime('%d %b %Y, %H:%M') }}</span></div>
       <div class="flex justify-between gap-2"><span class="text-slate-500">Tests recorded</span><span>{{ c.tests }}</span></div>
       {% if c.verdict %}<div class="flex justify-between gap-2"><span class="text-slate-500">Since the previous test</span><span class="font-medium">{{ c.verdict.verdict }}</span></div>{% endif %}
       {% else %}
-      <p class="text-slate-500">No tests yet. Start with a home check.</p>
+      <p class="text-slate-500">Current state not checked yet. Start with the current-state check.</p>
       {% endif %}
     </div>
     <div class="mt-5 flex flex-wrap gap-2 pt-1">
       <a href="{{ url_for('main.patient_view', patient_id=p.id) }}" class="btn btn-primary">Open</a>
       <form method="post" action="{{ url_for('main.profile_select', patient_id=p.id) }}">
         <input type="hidden" name="next" value="{{ url_for('main.home_test') }}">
-        <button class="btn btn-secondary">Take a home check</button>
+        <button class="btn btn-secondary">Check current state</button>
       </form>
       <form method="post" action="{{ url_for('main.profile_select', patient_id=p.id) }}">
         <input type="hidden" name="next" value="{{ url_for('main.profile') }}">

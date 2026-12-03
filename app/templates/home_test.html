@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% block title %}Home check{% endblock %}
-{% block heading %}Home check (Level 1){% endblock %}
-{% block subheading %}{{ patient.name }} &middot; repeat it regularly so changes can be followed over time{% endblock %}
+{% block title %}Current-state check{% endblock %}
+{% block heading %}Current-state check (Level 1){% endblock %}
+{% block subheading %}{{ patient.name }} &middot; checks whether signs of Alzheimer's or dementia are present now &middot; repeat it regularly to follow changes{% endblock %}
 
 {# ---------------------------------------------------------------- macros #}
 {% macro yes_no(f) -%}
@@ -58,7 +58,7 @@
   <!-- 1. Memory and behaviour -->
   <section class="step card hidden p-6" data-step="1" data-say="Let us begin with some questions about memory and behaviour over the last few months. Please answer yes or no.">
     <p class="card-title">Memory and behaviour</p>
-    <p class="mt-1 text-sm text-slate-500">Think about the last few months. Answer "Yes" if it happens often or is a new change for them.</p>
+    <p class="mt-1 text-sm text-slate-500">Think about the last few months. Answer "Yes" if it happens often or is a new change for them. Answers given in the profile are filled in; change any that are different now.</p>
     <div class="mt-4 grid gap-3 md:grid-cols-2">{% for f in fields if f.section == 'symptoms' and not f.optional %}{{ yes_no(f) }}{% endfor %}</div>
   </section>
 
